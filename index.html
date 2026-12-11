@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christbaum-Rush</title>
+<meta property="og:image" content="thumb.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: verspielt, Arcade-Abend im Büro, freundlich frech
+   IDEA: ein Arcade-Automat in der Weihnachtsfeier-Ecke
+   PICTURE: Top-Down-Pixelbüro bei Nacht mit Christbaum, Schreibtischen und Kolleg:innen
+   COLOUR and TYPE: Nachtblau, Tannengrün, Kugelrot + Gold; Press Start 2P + VT323
+   LAYOUT: Automat links groß mit Steuerkreuz, Anleitung rechts; unter 760px gestapelt */
+:root{color-scheme:dark;--bg:#0b1030;--panel:#141a46;--ink:#eef2ff;--dim:#9aa6d8;--red:#e8414b;--gold:#ffd34d;--edge:#2a3378}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:22px/1.25 'VT323',monospace;overflow-x:clip;
+  background-image:radial-gradient(circle at 20% 0,#1b2466 0,transparent 55%)}
+h1,h2{font-family:'Press Start 2P',monospace;font-weight:400}
+.wrap{max-width:1160px;margin:0 auto;padding:12px max(4vw,12px) 24px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin-bottom:10px}
+h1{font-size:clamp(16px,2.6vw,24px);margin:0;color:var(--gold);text-shadow:3px 3px 0 #8a2030}
+header p{margin:0;color:var(--dim)}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.cab{background:#232a66;border:4px solid #000;box-shadow:0 0 0 4px var(--edge),8px 8px 0 4px #05081c;padding:10px}
+.hud{display:flex;justify-content:space-between;gap:8px 12px;font:13px 'Press Start 2P',monospace;padding:6px 4px 10px;flex-wrap:wrap}
+.hud b{color:var(--gold);font-weight:400}
+.screen{position:relative;aspect-ratio:6/5;width:100%;max-width:max(260px,calc((100vh - 300px)*1.2));max-width:max(260px,calc((100dvh - 300px)*1.2));margin:0 auto;background:#000;overflow:hidden}
+.screen>canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.hint{position:absolute;left:50%;top:1.5%;transform:translateX(-50%);font:12px 'Press Start 2P';background:#000;color:#fff;border:3px solid var(--gold);padding:7px 10px;white-space:nowrap;display:none;max-width:96%;overflow:hidden;text-overflow:ellipsis}
+.hint.on{display:block}
+.toast{position:absolute;left:50%;top:40%;transform:translateX(-50%);font:12px 'Press Start 2P';background:#000;padding:8px 10px;border:3px solid var(--gold);color:var(--gold);display:none;white-space:nowrap}
+.toast.on{display:block}
+.ov{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;justify-content:center;align-items:center;gap:12px;background:rgba(6,9,30,.88);padding:12px;overflow-y:auto}
+.ov.on{display:flex}
+.box{background:var(--panel);border:4px solid #000;box-shadow:0 0 0 4px var(--gold);padding:14px;width:min(100%,460px);margin:auto}
+.box h2{font-size:13px;line-height:1.5;margin:0 0 8px;color:var(--gold)}
+.tag{font:11px 'Press Start 2P';color:#0b1030;background:var(--gold);padding:4px 6px;display:inline-block;margin-bottom:8px}
+.who{color:var(--dim);margin:0 0 8px}
+pre{background:#05081c;color:#9ff0a8;padding:8px 10px;margin:8px 0;font:20px/1.15 'VT323',monospace;overflow-x:auto}
+.ans{display:grid;gap:8px;margin-top:8px}
+button{font:12px/1.4 'Press Start 2P',monospace;color:var(--ink);background:#2b3590;border:3px solid #000;box-shadow:inset -3px -3px 0 #1a2160,inset 3px 3px 0 #4552c0;min-height:44px;padding:8px 12px;cursor:pointer;text-align:left;touch-action:manipulation}
+button:hover{background:#3542a8}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.go{background:var(--red);box-shadow:inset -3px -3px 0 #9a2030,inset 3px 3px 0 #ff7a82;text-align:center}
+button.wrong{background:#5a1820;color:#ff9aa2;text-decoration:line-through;cursor:not-allowed}
+button.gone{opacity:.35;cursor:not-allowed}
+.say{position:absolute;left:3%;right:3%;bottom:3%;background:#000;border:3px solid #fff;padding:8px 10px;font:20px/1.15 'VT323',monospace;display:none}.say.on{display:block}.say b{color:var(--gold);font-weight:400}
+.tip{background:#1f6e35;border:3px solid #000;padding:6px 8px;margin:0 0 8px}
+button.link{background:none;box-shadow:none;border:0;color:var(--dim);font-size:11px;text-align:center}
+.msg{min-height:1.3em;color:#ff9aa2;margin-top:6px}
+input{font:16px 'Press Start 2P',monospace;width:100%;min-height:44px;padding:8px;background:#05081c;color:var(--ink);border:3px solid var(--edge)}
+.chars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0}
+.chars button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 1px;font-size:7px;min-width:0;overflow:hidden;text-align:center}
+.chars button[aria-pressed=true]{background:#1f6e35;box-shadow:0 0 0 3px var(--gold)}
+.chars canvas{width:32px;height:48px;image-rendering:pixelated}
+.pad{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;user-select:none;-webkit-user-select:none}
+.dpad{display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(2,46px);gap:4px}
+.dpad button,.abtn{text-align:center;padding:0;font-size:16px;touch-action:none}
+.dpad [data-d=u]{grid-column:2}.dpad [data-d=l]{grid-column:1;grid-row:2}.dpad [data-d=d]{grid-column:2;grid-row:2}.dpad [data-d=r]{grid-column:3;grid-row:2}
+.abtn{width:84px;height:84px;border-radius:50%;background:var(--red);box-shadow:inset -4px -4px 0 #9a2030,inset 4px 4px 0 #ff7a82;font-size:13px}
+.keys{color:var(--dim);font-size:19px;text-align:center;flex:1}
+.side{display:grid;gap:22px}
+.card{background:var(--panel);border:4px solid #000;box-shadow:0 0 0 4px var(--edge);padding:14px 16px}
+.card h2{font-size:13px;margin:0 0 10px;color:var(--gold)}
+ol{margin:0;padding:0;list-style:none;counter-reset:r}
+ol li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:8px;padding:3px 0;border-bottom:2px dotted var(--edge)}
+ol li.none::before{content:none}
+ol li::before{counter-increment:r;content:counter(r)".";color:var(--dim)}
+ol li .t{color:var(--gold);white-space:nowrap}
+ol li.me{color:#9ff0a8}
+.card ul{margin:0;padding-left:1.1em}
+.note{font-size:18px;color:var(--dim);margin-top:10px}
+.big{font:clamp(22px,5vw,34px) 'Press Start 2P';color:var(--gold);margin:6px 0}
+@media(hover:hover) and (pointer:fine){.screen{max-width:max(300px,calc((100vh - 165px)*1.2));max-width:max(300px,calc((100dvh - 165px)*1.2))}.dpad,.abtn{display:none}.pad{justify-content:center;margin-top:8px}}
+@media(max-width:600px){.keys{display:none}.hint,.toast{font-size:10px;padding:5px 7px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Christbaum-Rush</h1><p>Kugeln im Büro finden, Rätsel lösen, Baum schmücken. Schneller als alle anderen.</p></header>
+<div class="grid">
+ <section class="cab" aria-label="Spiel">
+  <div class="hud"><span>ZEIT <b id="hTime">00:00.0</b></span><span>BAUM <b id="hBalls">0/6</b></span><span>TASCHE <b id="hCarry">0/2</b></span><span>FEHLER <b id="hErr">0</b></span></div>
+  <div class="screen" id="screen">
+   <canvas id="cv" width="192" height="160"></canvas>
+   <div class="hint" id="hint"></div>
+   <div class="toast" id="toast"></div>
+   <div class="say" id="say"></div>
+   <div class="ov on" id="ovStart">
+    <div class="box">
+     <h2>Wer schmückt heute?</h2>
+     <label for="nm">Dein Name</label>
+     <input id="nm" maxlength="14" placeholder="z.B. Rudi R." autocomplete="off">
+     <div style="margin-top:12px">Deine Figur (die anderen stehen im Büro)</div>
+     <div class="chars" id="chars"></div>
+     <button class="go" id="bStart" style="width:100%">Start</button>
+     <div class="msg" id="sMsg"></div>
+    </div>
+   </div>
+   <div class="ov" id="ovQ">
+    <div class="box">
+     <span class="tag" id="qTag"></span>
+     <p class="who" id="qWho"></p>
+     <div class="tip" id="qTip" hidden></div>
+     <h2 id="qText"></h2>
+     <pre id="qCode" hidden></pre>
+     <div class="ans" id="qAns"></div>
+     <div class="msg" id="qMsg"></div>
+     <div class="ans"><button class="link" id="bBack">Zurück ins Büro (Esc)</button></div>
+    </div>
+   </div>
+   <div class="ov" id="ovEnd">
+    <div class="box" style="text-align:center">
+     <h2>Baum fertig!</h2>
+     <div class="big" id="eTime"></div>
+     <div id="eInfo"></div>
+     <div style="display:grid;gap:8px;margin-top:14px"><button class="go" id="bAgain">Nochmal</button><button class="link" id="bNew">Andere Figur wählen</button></div>
+    </div>
+   </div>
+  </div>
+  <div class="pad">
+   <div class="dpad" id="dpad"><button data-d="u" aria-label="Hoch">&#9650;</button><button data-d="l" aria-label="Links">&#9664;</button><button data-d="d" aria-label="Runter">&#9660;</button><button data-d="r" aria-label="Rechts">&#9654;</button></div>
+   <div class="keys">Pfeiltasten oder WASD zum Laufen, Leertaste zum Sprechen</div>
+   <button class="abtn" id="bAct" aria-label="Aktion">A</button>
+  </div>
+ </section>
+ <aside class="side">
+  <div class="card"><h2>So geht's</h2>
+   <ul><li>Lauf durchs Büro und sammle die 6 funkelnden Kugeln ein. In die Tasche passen höchstens 2.</li><li>Am Baum aufhängen klappt nur mit der richtigen Antwort.</li><li>Unsicher? Kolleg:innen mit "!" geben dir einen Tipp für die nächste Baumfrage. Der Umweg kostet aber Zeit.</li><li>Jede falsche Antwort kostet 10 Sekunden.</li></ul>
+   <div class="note">Proof of Concept: Die Figuren sind Platzhalter für echte Kolleg:innen. Jede Runde zieht 6 von 77 Rätseln zu ABAP, KI, Team und Firma, von leicht bis schwer.</div>
+  </div>
+ </aside>
+</div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const T=16,W=192,H=160,cv=$('cv'),g=cv.getContext('2d');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const RIDDLES=[
+ // d:1 leicht
+ {d:1,c:'KI',q:'Wofür steht MCP?',a:['Model Context Protocol','Multi Cloud Platform','Machine Coding Pipeline','Modern Code Processor'],h:'Das P steht für ein Protokoll.'},
+ {d:1,c:'ABAP',q:'Seit 2026 gibt es die ABAP Development Tools offiziell auch für …',a:['Visual Studio Code','Notepad++','Excel','SAP GUI 4.6'],h:'Ein beliebter, kostenloser Editor von Microsoft.'},
+ {d:1,c:'KI',q:'Wie heißt der KI-Coding-Assistent von GitHub?',a:['Copilot','Autopilot','Co-Driver','Wingman'],h:'Er sitzt im Cockpit gleich neben dir.'},
+ {d:1,c:'KI',q:'Wie heißt SAPs KI-Assistent für Entwickler:innen?',a:['Joule for Developers','Clippy for ABAP','HANA Helper','Watt for Coders'],h:'Benannt nach einer Einheit für Energie.'},
+ {d:1,c:'KI',q:'Wofür steht LLM?',a:['Large Language Model','Long Loop Memory','Low Latency Module','Lean Logic Machine'],h:'Es geht um Sprache, und zwar um sehr viel davon.'},
+ {d:1,c:'KI',q:'Eine KI erfindet selbstbewusst falsche Fakten. Wie heißt das?',a:['Halluzination','Overfitting','Prompt-Leck','Kernel-Panik'],h:'Auch Menschen sehen manchmal Dinge, die nicht da sind.'},
+ {d:1,c:'ABAP',q:'Wofür steht ADT?',a:['ABAP Development Tools','Advanced Debugging Terminal','Automatic Data Transport','ABAP Daily Ticket'],h:'Es ist deine Entwicklungsumgebung.'},
+ {d:1,c:'ABAP',q:'Was liefert diese Zeile?',code:"COND string( WHEN 5 > 3 THEN `Ja` ELSE `Nein` )",a:['Ja','Nein','5','Syntaxfehler'],h:'Ist 5 größer als 3?'},
+ {d:1,c:'ABAP',q:'Was liefert lines( itab )?',a:['Die Anzahl der Zeilen','Die letzte Zeile','Die Zeilenbreite','Alle Zeilen als String'],h:'Wie viele sind es denn?'},
+ {d:1,c:'KI',q:'Was ist "Vibe Coding"?',a:['Der KI sagen, was man will, und den Code kaum lesen','Programmieren mit Musik','Code nur in Emojis','Pair Programming per Telefon'],h:'Gefühl statt Codereview.'},
+ {d:1,c:'KI',q:'Was ist ein System Prompt?',a:['Grundanweisungen für das ganze Gespräch','Die erste Frage des Nutzers','Eine Fehlermeldung des Servers','Der Login-Bildschirm'],h:'Er legt das Verhalten fest, bevor du überhaupt fragst.'},
+ {d:1,c:'ABAP',q:'Was gibt dieser Code aus?',code:"DATA(s) = repeat( val = `Ho` occ = 3 ).\nWRITE s.",a:['HoHoHo','Ho Ho Ho','Ho3','Ho'],h:'repeat wiederholt, ohne Leerzeichen.'},
+ // d:2 mittel
+ {d:2,c:'KI',q:'Was macht ein MCP-Server, zum Beispiel der ABAP MCP Server?',a:['Er gibt KI-Agenten Werkzeuge für das System','Er trainiert ein eigenes LLM','Er ersetzt den Transportauftrag','Er hostet das SAP GUI'],h:'Denk an Werkzeuge für Agenten, nicht ans Training.'},
+ {d:2,c:'ABAP',q:'Womit startet ADT für VS Code im ersten Release?',a:['ABAP Cloud und Fiori-Entwicklung','Klassische Dynpros','SAPscript-Formulare','Batch-Input-Mappen'],h:'Zuerst kommt alles, was cloud-tauglich ist.'},
+ {d:2,c:'KI',q:'Was ist das Kontextfenster eines LLM?',a:['Wie viel Text es auf einmal berücksichtigt','Das Cookie-Pop-up im Browser','Ein View in Eclipse','Die Bildschirmauflösung'],h:'Es geht darum, wie viel das Modell gleichzeitig im Blick hat.'},
+ {d:2,c:'KI',q:'Was macht "Agentic AI" aus?',a:['Sie plant mehrere Schritte und nutzt Tools selbst','Sie hat einen Geheimagenten-Ausweis','Sie läuft nur in Agenturen','Sie funktioniert ohne Strom'],h:'Agenten handeln selbständig, Schritt für Schritt.'},
+ {d:2,c:'ABAP',q:'Womit modelliert man in RAP das Datenmodell?',a:['CDS Views','Dynpros','SAPscript','Excel-Makros'],h:'Core Data Services.'},
+ {d:2,c:'ABAP',q:'Was gibt dieser Code aus?',code:"DATA(lv) = |Frohe { to_upper( 'xmas' ) }|.\nWRITE lv.",a:['Frohe XMAS','Frohe xmas',"Frohe { to_upper( 'xmas' ) }",'Syntaxfehler'],h:'Was in { } steht, wird im String-Template ausgewertet.'},
+ {d:2,c:'KI',q:'Welche Firma hat MCP Ende 2024 als offenen Standard veröffentlicht?',a:['Anthropic','SAP','Microsoft','Oracle'],h:'Dieselbe Firma steckt hinter dem Modell Claude.'},
+ {d:2,c:'KI',q:'Wofür steht RAG?',a:['Retrieval-Augmented Generation','Random Answer Generator','Rapid ABAP Generation','Reinforced Agent Graph'],h:'Erst passende Dokumente holen, dann antworten.'},
+ {d:2,c:'KI',q:'Was bewirkt eine höhere "Temperature" bei einem LLM?',a:['Zufälligere, kreativere Antworten','Schnellere Antworten','Längere Antworten','Mehr Stromverbrauch der GPU'],h:'Heiß heißt hier: weniger vorhersehbar.'},
+ {d:2,c:'KI',q:'Was ist Prompt Injection?',a:['Versteckte Anweisungen, die das Modell umlenken','Ein besonders langer Prompt','Prompts per Spritze impfen','Ein Debugging-Modus in ADT'],h:'Ein Angriff über eingeschleusten Text.'},
+ {d:2,c:'KI',q:'Welche Architektur steckt hinter heutigen LLMs?',a:['Transformer','Decepticon','Turbo-Encoder','Von-Neumann-Netz'],h:'Klingt nach Robotern, ist aber "Attention is all you need".'},
+ {d:2,c:'KI',q:'Was ist Fine-Tuning?',a:['Ein Modell mit eigenen Daten weitertrainieren','Den Prompt höflicher formulieren','Die Grafikkarte übertakten','Ein Modell komprimieren'],h:'Das Modell selbst wird angepasst, nicht nur die Frage.'},
+ {d:2,c:'KI',q:'Was ist ein Token bei LLMs?',a:['Ein Textstück, das das Modell verarbeitet','Ein Passwort für die API','Eine Kryptowährung','Ein ganzer Satz'],h:'Oft kleiner als ein Wort.'},
+ {d:2,c:'ABAP',q:'Was bedeutet "Clean Core"?',a:['Erweitern nur über freigegebene Schnittstellen','Jeden Freitag Code löschen','Nur Standard, null Eigenentwicklung','Den Server entstauben'],h:'Der Standard bleibt unangetastet, Erweiterungen sind trotzdem erlaubt.'},
+ {d:2,c:'ABAP',q:'Was darf man in ABAP Cloud von SAP-Objekten verwenden?',a:['Nur freigegebene APIs','Alle Tabellen direkt','Alles, was im SE11 auftaucht','Nur Reports'],h:'Released ist das Zauberwort.'},
+ {d:2,c:'ABAP',q:'Wo legst du in RAP Create, Update, Delete und Validierungen fest?',a:['In der Behavior Definition','Im Dynpro','In der SE16','In der Service Binding UI'],h:'Es geht um das Verhalten.'},
+ {d:2,c:'ABAP',q:'Welchen Wert hat sy-subrc nach READ TABLE, wenn nichts gefunden wurde?',a:['4','0','8','Es gibt einen Kurzdump'],h:'0 heißt Erfolg, und es war keiner.'},
+ {d:2,c:'ABAP',q:'Welcher Zusatz entfernt in ABAP SQL doppelte Ergebniszeilen?',a:['DISTINCT','UNIQUE','SINGLE','NO DUPLICATES'],h:'Auf Englisch: unterschiedlich.'},
+ // d:3 schwer
+ {d:3,c:'ABAP',q:'Was gibt dieser Code aus?',code:"DATA(lv) = 10 / 4.\nWRITE lv.",a:['3','2','2.5','2,5'],h:'lv wird zu einem Integer, und ABAP rundet kaufmännisch.'},
+ {d:3,c:'ABAP',q:'Wie viele Zeilen hat itab danach?',code:"DATA(itab) = VALUE string_table(\n  FOR i = 1 UNTIL i > 3 ( |{ i }| ) ).",a:['3','4','2','0'],h:'UNTIL prüft vor jedem Durchlauf.'},
+ {d:3,c:'ABAP',q:'Was passiert bei itab[ 5 ], wenn es keine Zeile 5 gibt?',a:['Ausnahme CX_SY_ITAB_LINE_NOT_FOUND','sy-subrc wird 4','Es kommt eine leere Zeile zurück','Zeile 5 wird angelegt'],h:'Tabellenausdrücke setzen kein sy-subrc.'},
+ {d:3,c:'ABAP',q:'Was gibt dieser Code aus?',code:"DATA(itab) = VALUE string_table(\n  ( `a` ) ( `b` ) ( `a` ) ).\nSORT itab.\nDELETE ADJACENT DUPLICATES FROM itab.\nDATA(n) = lines( itab ).\nWRITE n.",a:['2','3','1','0'],h:'Nach dem Sortieren stehen die Doppelten nebeneinander.'},
+ {d:3,c:'ABAP',q:'Was gibt dieser Code aus?',code:"DATA(n) = CONV i( '3.7' ).\nWRITE n.",a:['4','3','3.7','Kurzdump'],h:'Bei der Konvertierung nach i wird gerundet.'},
+ {d:3,c:'ABAP',q:'Welche Tabellenart greift über einen eindeutigen Schlüssel in konstanter Zeit zu?',a:['HASHED TABLE','SORTED TABLE','STANDARD TABLE','INDEX TABLE'],h:'Das Stichwort ist Hash.'},
+ {d:3,c:'ABAP',q:'Mit welchem Zusatz markierst du eine ABAP-Unit-Testklasse?',a:['FOR TESTING','AS TEST','UNIT TEST','WITH ASSERT'],h:'Der Zusatz steht hinter CLASS ... DEFINITION.'},
+ {d:3,c:'ABAP',q:'Wofür steht EML in RAP?',a:['Entity Manipulation Language','Extended Markup Language','Enterprise Model Library','Event Mapping Layer'],h:'Damit manipulierst du RAP-Entitäten aus ABAP.'},
+ {d:3,c:'ABAP',q:'Mit welchem Statement legst du eine moderne CDS View Entity an?',a:['define view entity','create view','define abap view','select view entity'],h:'Es beginnt mit "define".'},
+ {d:3,c:'ABAP',q:'Was konnte das erste Release von ADT für VS Code bearbeiten?',a:['Klassen, CDS und Behavior Definitions','Dynpros und Menüs','Nur Reports','SmartForms und SAPscript'],h:'Alles, was man für RAP in ABAP Cloud braucht.'},
+ {d:3,c:'KI',q:'Was stellt ein MCP-Server einem KI-Client bereit?',a:['Tools, Ressourcen und Prompts','Nur Trainingsdaten','Eine Grafikkarte','Ein eigenes LLM'],h:'Werkzeuge, Daten und Vorlagen.'},
+ {d:3,c:'KI',q:'Was ist ein Embedding?',a:['Ein Zahlenvektor, der die Bedeutung abbildet','Ein eingebettetes Video','Ein Prompt im Prompt','Ein Plugin für VS Code'],h:'Ähnliche Bedeutung, ähnliche Zahlen.'},
+ // Neu: Team und Weihnachten
+ {d:1,c:'Team',q:'Wer trägt im Büro sogar einen Fahrradhelm?',a:['Martin','Föß','Eli','Oliver'],h:'Achte auf die Köpfe.'},
+ {d:1,c:'Team',q:'Wer hat gerade die ABAP-Zertifizierung geschafft?',a:['Martin','Goran','David','Domi'],h:'Er trägt einen Helm, nicht nur beim Programmieren.'},
+ {d:1,c:'Team',q:'Welchen Sport spielt Dusan gern?',a:['Fußball','Eishockey','Tennis','Curling'],h:'Schau, was vor seinen Füßen liegt.'},
+ {d:1,c:'Team',q:'Womit ist Oliver in der Freizeit gern unterwegs?',a:['Rennrad','Skateboard','Einrad','Segway'],h:'Zwei dünne Reifen und viel Tempo.'},
+ {d:1,c:'Team',q:'Was hat Jonathan, das sonst niemand im Team hat?',a:['Einen Zwillingsbruder','Einen Hund im Büro','Einen Rollator','Einen Fahrradhelm'],h:'Manchmal glaubt man, man sieht doppelt.'},
+ {d:1,c:'Team',q:'Wem geht Domi im Büro am liebsten aus dem Weg?',a:['Dem Bürohund','Dem Kaffeeautomaten','Dem Christbaum','Dem Curved Monitor'],h:'Er hat vier Pfoten.'},
+ {d:2,c:'Team',q:'Wer fährt außer Martin fast immer mit dem Rad ins Office?',a:['Denise','Goran','Eli','David'],h:'Lange kupferrote Haare.'},
+ {d:2,c:'Team',q:'Bei welcher Airline hat Karizza gearbeitet?',a:['Austrian Airlines','Lufthansa','Ryanair','Emirates'],h:'Die Heimat-Airline.'},
+ {d:1,c:'Team',q:'Welchen Beruf hatte Karizza früher?',a:['Flugbegleiterin','Pilotin','Fluglotsin','Reiseleiterin'],h:'Sie kennt die Sicherheitshinweise auswendig.'},
+ {d:1,c:'Team',q:'Welches Instrument spielt David?',a:['Gitarre','Schlagzeug','Klavier','Tuba'],h:'Schau mal auf seinen Rücken.'},
+ {d:1,c:'Team',q:'Was bedeutet "Box, box" im Formel-1-Funk?',a:['Komm zum Boxenstopp','Überhol jetzt','Rennen abgebrochen','Musik lauter'],h:'Frag David, da gibt es neue Reifen.'},
+ {d:1,c:'Team',q:'Wer im Team ist schon in Pension, schaut aber trotzdem vorbei?',a:['Eli','Domi','Denise','Jonathan'],h:'Sie kommt mit dem Rollator.'},
+ {d:1,c:'Weihnachten',q:'Wie viele Kugeln brauchst du für den Baum in diesem Spiel?',a:['6','5','12','24'],h:'Schau oben auf die Anzeige.'},
+ {d:2,c:'Team',q:'Wie wünscht Goran auf Kroatisch Frohe Weihnachten?',a:['Sretan Božić','Veselé Vánoce','Wesołych Świąt','Feliz Navidad'],h:'Frag Goran im Büro.'},
+ {d:2,c:'Team',q:'Wie wünscht Dusan auf Tschechisch Frohe Weihnachten?',a:['Veselé Vánoce','Sretan Božić','God Jul','Buon Natale'],h:'Frag Dusan im Büro.'},
+ {d:1,c:'Firma',q:'Wer ist der größte Kunde von Cadaxo?',a:['Red Bull','Der Weihnachtsmann','Das Christkind','Der Bürohund'],h:'Verleiht angeblich Flügel.'},
+ {d:1,c:'Team',q:'Was liebt Föß, und warum sieht dieses Spiel wohl so aus?',a:['Retro-Spiele','Tabellenkalkulationen','Opern','Origami'],h:'8-Bit-Grafik kommt nicht von ungefähr.'},
+ {d:2,c:'Firma',q:'In welchem Jahr wurde Cadaxo gegründet?',a:['2009','2005','2012','2015'],h:'Im selben Jahr wurde Windows 7 veröffentlicht.'},
+ {d:2,c:'Firma',q:'Wo war das erste Cadaxo-Büro?',a:['Rienößlgasse','Mariahilfer Straße','Praterstraße','Ringstraße'],h:'Eine Gasse, keine Straße.'},
+ {d:2,c:'Team',q:'Was macht David neben Gitarre und Formel 1 gern?',a:['Kochen','Stricken','Bergsteigen','Schach'],h:'Frag ihn nach seinem Lieblingsrezept.'},
+ // Neu: ABAP
+ {d:1,c:'ABAP',q:'Welche Anweisung beendet eine Schleife sofort?',a:['EXIT','STOP','BREAK','LEAVE LOOP'],h:'Der Notausgang.'},
+ {d:1,c:'ABAP',q:'Was macht NEW zcl_foo( )?',a:['Erzeugt eine Instanz von zcl_foo','Legt eine neue Klasse an','Startet einen neuen Transport','Kopiert die Klasse'],h:'Es geht um ein Objekt, nicht um die Klasse selbst.'},
+ {d:2,c:'ABAP',q:'Was liefert xsdbool( 1 = 2 )?',a:['abap_false','abap_true','0','Syntaxfehler'],h:'Ist 1 gleich 2?'},
+ {d:2,c:'ABAP',q:'Was macht CORRESPONDING #( ls_src )?',a:['Überträgt gleichnamige Komponenten','Kopiert nur die erste Spalte','Vergleicht zwei Strukturen','Löscht die Quelle'],h:'Gleicher Name, gleiches Ziel.'},
+ {d:2,c:'ABAP',q:'Welches Zeichen steht in ABAP SQL vor Host-Variablen?',a:['@',':','&','$'],h:'Wie bei einer E-Mail-Adresse.'},
+ {d:3,c:'ABAP',q:'Was gibt dieser Code aus?',code:"DATA(s) = |{ 1 + 2 }{ 3 }|.\nWRITE s.",a:['33','6','1 + 23','3 3'],h:'Zuerst wird jeder Ausdruck ausgewertet, dann wird aneinandergehängt.'},
+ {d:3,c:'ABAP',q:'Was gibt dieser Code aus?',code:"DATA(n) = 7 DIV 2 + 7 MOD 2.\nWRITE n.",a:['4','3','4.5','2'],h:'DIV ist ganzzahlige Division, MOD der Rest.'},
+ {d:3,c:'ABAP',q:'Welcher Zusatz verhindert die Ausnahme bei VALUE #( itab[ 5 ] … ), wenn die Zeile fehlt?',a:['OPTIONAL','DEFAULT NULL','IF FOUND','TRY'],h:'Die Zeile ist dann eben nicht Pflicht.'},
+ // Neu: KI
+ {d:1,c:'KI',q:'Wie nennt man die Eingabe, die man einem LLM gibt?',a:['Prompt','Payload','Ping','Patch'],h:'Damit fängt jedes Gespräch an.'},
+ {d:2,c:'KI',q:'Was bedeutet "multimodal" bei einem KI-Modell?',a:['Es versteht z. B. Text und Bilder','Es läuft auf mehreren Servern','Es hat mehrere Sprachmodi','Es bedient mehrere Nutzer gleichzeitig'],h:'Mehrere Arten von Eingaben.'},
+ {d:2,c:'KI',q:'Was ist Few-Shot Prompting?',a:['Ein paar Beispiele im Prompt mitgeben','Nur wenige Fragen stellen','Das Modell kurz nachtrainieren','Mit wenigen Tokens antworten'],h:'Zeigen statt erklären.'},
+ {d:2,c:'KI',q:'Was meint "Chain of Thought"?',a:['Das Modell denkt in Zwischenschritten','Eine Kette aus mehreren Modellen','Ein Prompt in einer Blockchain','Ein Logging-Framework'],h:'Schritt für Schritt zum Ergebnis.'},
+ {d:3,c:'KI',q:'Was bedeutet Quantisierung bei LLMs?',a:['Gewichte mit weniger Bits speichern','Antworten in Mengen zählen','Prompts in Teile zerlegen','Modelle auf Quantencomputern ausführen'],h:'Kleiner und schneller, mit etwas weniger Genauigkeit.'},
+ {d:3,c:'KI',q:'Wofür nutzt man bei RAG eine Vektordatenbank?',a:['Ähnliche Textstellen über Embeddings finden','Transporte versionieren','Bilder komprimieren','Tokens abrechnen'],h:'Ähnliche Bedeutung liegt nahe beieinander.'},
+ {d:3,c:'KI',q:'Wie heißt der Bereich in SAP AI Core, über den man verschiedene LLMs nutzt?',a:['Generative AI Hub','LLM Marketplace','HANA Brain','Fiori GPT'],h:'Ein Hub für generative KI.'}
+];
+
+const MAP=[
+'####################',
+'#P.DD..KCSKF#UU...P#',
+'#..................#',
+'#.D.........#......#',
+'#.D...TT..D.########',
+'#.....TT..D.#XX..P.#',
+'#..................#',
+'#...MMMM....#......#',
+'#...........########',
+'#.D.D.......#RR..RR#',
+'#BB................#',
+'#P..........#.....P#',
+'####################'];
+const MW=MAP[0].length*T,MH=MAP.length*T;
+const SOLID='#DCPMTKSFUXBR';
+const SPOTS=[[1,2],[11,2],[1,6],[8,9],[11,11],[5,11],[9,6],[3,5],[16,1],[18,3],[15,6],[18,7],[15,11],[18,10],[10,9],[6,9]];
+const NPCPOS=[[3,2],[10,3],[9,8],[4,10],[17,3],[14,7],[14,11],[2,8],[6,2],[8,11]];
+const TREEB=[[96,43],[91,54],[101,57],[88,68],[97,71],[105,66]];
+const BALLC=[['#e8414b','#9a2030'],['#ffd34d','#b8860b'],['#4aa8ff','#1f5fa8'],['#c070ff','#6a2aa0'],['#ff8ad0','#b03c80'],['#ff8a3a','#a8501a']];
+const LINES=['Ich bin im Daily. Seit zwei Stunden.','Mein Copilot sagt, du schaffst das.','Hast du schon im Serverraum geschaut?','Frohe Weihnachten! Und vergiss den Transport nicht.','Der Hund hat heute mehr Commits als ich.','Früher in der Rienößlgasse war der Baum viel kleiner.','Seit 2009 schmücken wir hier Bäume. Gefühlt jedenfalls.','Nach der Feier spielt David noch was auf der Gitarre.'];
+
+// Sprites: . leer, h Haar, s Haut, l Glanz, e Auge, b Oberteil, a Akzent, p Hose, k Schuhe, g Brille, m Helm, w weiß
+const H_SHORT=['..hhhh..','.hhhhhh.','.hssssh.','.sesses.','.ssssss.','..ssss..'];
+const H_GLASS=H_SHORT.map((r,i)=>i==3?'.gegges.':r);
+const H_LONG=['..hhhh..','.hhhhhh.','hhsssshh','hsessesh','hssssssh','hhsssshh'];
+const H_HELMET=['..mmmm..','.mmmmmm.','hhsssshh','hsessesh','hssssssh','hhsssshh'];
+const H_BALD=['..slss..','.ssssss.','.ssssss.','.sesses.','.ssssss.','..ssss..'];
+const H_ELI=['.hhhhh..','hhhhhhh.','hhsssshh','hgeggegh','.ssssss.','..ssss..'];
+const H_CAP=['..bbb...','.hhhhhh.','hhsssshh','hsessesh','.ssssss.','..ssss..'];
+const H_CURLY=['.h.hh.h.','hhhhhhhh','.hssssh.','.sesses.','.ssssss.','..ssss..'];
+const H_BEARD=['..hhhh..','.hhhhhh.','.hssssh.','.sesses.','.hhhhhh.','..hhhh..'];
+const B_STD=['.bbbbbb.','bbbbbbbb','sbbbbbbs','.bbbbbb.','.pp..pp.','.kk..kk.'];
+const B_SHORTS=['.bbbbbb.','bbbbbbbb','sbbbbbbs','.pppppp.','.ss..ss.','.kk..kk.'];
+const B_BELLY=['..bbbb..','.sbbbbs.','bbbbbbbb','bbbbbbbb','.pp..pp.','.kk..kk.'];
+const B_UNI=['.bbaabb.','bbbaabbb','sbbbbbbs','.bbbbbb.','..pppp..','..k..k..'];
+const B_ELI=['.bbbbbb.','bbbbbbbb','sbbbbbbs','.bbbbbb.','.pppppp.','..k..k..'];
+const B_XMAS=['.bbbbbb.','bwbwbwbw','sbbbbbbs','.bbbbbb.','.pp..pp.','.kk..kk.'];
+const CHARS=[
+ {n:'Domi',m:H_LONG.concat(B_SHORTS),p:{h:'#6a3a1a',b:'#3fbf5a',p:'#26306e'},l:'Halt mir bloß den Hund vom Leib! Tiere im Büro, echt jetzt?'},
+ {n:'Eli',m:H_ELI.concat(B_ELI),p:{h:'#f0f0f0',b:'#a060c0',p:'#5a4a6a'},x:'rollator',l:'Zu meiner Zeit hieß das noch R/3.'},
+ {n:'Martin',m:H_HELMET.concat(B_STD),p:{m:'#e8414b',h:'#8a5a2a',b:'#ff8a3a',p:'#26306e'},l:'Ich bin jetzt ABAP-zertifiziert! Frag mich ruhig was.'},
+ {n:'Föß',m:H_BALD.concat(B_BELLY),p:{b:'#4aa8ff',p:'#3a3a3a',l:'#ffe0c0'},l:'8-Bit ist einfach die schönste Grafik. Und nach den Keksen ist vor den Keksen.'},
+ {n:'Karizza',m:H_CAP.concat(B_UNI),p:{h:'#1a1a1a',b:'#26306e',a:'#e8414b',p:'#26306e'},l:'Bitte anschnallen, wir starten in den Code-Freeze. Ich kenne mich da aus, ich war bei Austrian.'},
+ {n:'Dusan',m:H_SHORT.concat(B_STD),p:{h:'#5a3a1a',b:'#2f9444',p:'#3a3a3a'},x:'ball',l:'Veselé Vánoce! Nach dem Daily noch kurz kicken?'},
+ {n:'Goran',m:H_BALD.concat(['.bwbwbw.','bwbwbwbw','swbwbwbs','.wbwbwb.','.pp..pp.','.kk..kk.']),p:{b:'#d02030',w:'#f4f4f4',p:'#26306e',l:'#ffe0c0'},l:'Sretan Božić! Frohe Weihnachten auf Kroatisch.'},
+ {n:'Jonathan',m:H_LONG.concat(B_STD),p:{h:'#f0d060',b:'#4aa8ff',p:'#3a3a3a'},l:'Falls du mich gleich nochmal siehst: Das war mein Zwillingsbruder.'},
+ {n:'Oliver',m:H_SHORT.concat(B_XMAS),p:{h:'#8a5a2a',b:'#e8414b',p:'#26306e'},l:'Rennrad im Winter? Nur auf der Rolle.'},
+ {n:'David',m:['..rrrr..','.rrrrrrr','.hssssh.','.sesses.','.ssssss.','..ssss..','.bbbbbb.','bbwbbwbb','sbwbbwbs','.bbbbbb.','.pp..pp.','.kk..kk.'],p:{h:'#1a1a1a',b:'#d02030',p:'#26306e'},x:'guitar',l:'Box, box, box! Kurzer Boxenstopp beim Kaffee. Später koche ich für alle.'},
+ {n:'Denise',m:H_LONG.concat(B_ELI),p:{h:'#c8702a',b:'#ff8ad0',p:'#26306e'},l:'Wieder mit dem Rad ins Office. Martin, wir sollten ein Team gründen.'}
+];
+const BASEP={s:'#f2c39a',e:'#111',k:'#111',g:'#111',r:'#e8414b',w:'#fff',l:'#ffe0c0'};
+const DOG=[['d.......dd.','.d.....dedd','.d.....dddk','.dddddddd..','.dddddddd..','.d.d...d.d.','.d.d...d.d.'],['d.......dd.','.d.....dedd','.d.....dddk','.dddddddd..','.dddddddd..','..d.d.d.d..','..d.d.d.d..']];
+const DOGP={d:'#b07030',e:'#111',k:'#111'};
+const SANTA=['...rrrr.....','..rrrrrrw...','.wwwwwww....','.sseses.....','.wwwwwww....','.wwwwwwrr...','rrrrrrrrrr..','rrrkkkkrrr..','rrrrrrrrrr..'];
+const SANTAP={r:'#e8414b',w:'#fff',s:'#f2c39a',e:'#111',k:'#111'};
+const pal=c=>Object.assign({},BASEP,c.p);
+function spr(ctx,m,p,x,y,s,flip){for(let j=0;j<m.length;j++)for(let i=0;i<m[j].length;i++){const c=m[j][i];if(c=='.')continue;ctx.fillStyle=p[c]||BASEP[c];ctx.fillRect(x+(flip?m[j].length-1-i:i)*s,y+j*s,s,s)}}
+function person(c,x,y,flip){
+ if(c.x=='guitar'){const gx=x+(flip?4:-5);g.fillStyle='#5a3418';g.fillRect(gx,y-14,1,8);g.fillRect(gx-1,y-15,3,1);g.fillStyle='#a0602a';g.fillRect(gx-2,y-7,5,5);g.fillRect(gx-1,y-8,3,1);g.fillStyle='#3a2010';g.fillRect(gx,y-5,1,1)}
+ spr(g,c.m,pal(c),x-4,y-12,1,flip);
+ if(c.x=='ball'){const bx=x+(flip?-8:6);g.fillStyle='#fff';g.fillRect(bx,y-4,4,4);g.fillStyle='#111';g.fillRect(bx+1,y-3,1,1);g.fillRect(bx+2,y-2,1,1)}
+ if(c.x=='rollator'){const d=flip?-1:1,rx=x+d*7;g.fillStyle='#9aa0b0';g.fillRect(rx-2,y-6,5,1);g.fillRect(rx-2,y-6,1,6);g.fillRect(rx+2,y-6,1,6);g.fillStyle='#111';g.fillRect(rx-2,y-1,1,1);g.fillRect(rx+2,y-1,1,1)}}
+
+let st={phase:'start',char:0,name:'',t0:0,pen:0,err:0,hung:[],carry:0,tips:{},pool:[],balls:[],npcs:[],q:null,end:0,santa:-90,santaT:0};
+const P={x:96,y:140,flip:false,walk:0};
+try{const s=JSON.parse(localStorage.getItem('xmasrush-prefs')||'{}');if(s.name)$('nm').value=s.name;if(s.char>=0&&s.char<CHARS.length)st.char=s.char}catch(e){}
+
+$('chars').innerHTML=CHARS.map((c,i)=>`<button type="button" data-i="${i}" aria-pressed="${i==st.char}"><canvas width="8" height="12"></canvas>${esc(c.n)}</button>`).join('');
+$('chars').querySelectorAll('button').forEach(b=>{const c=CHARS[b.dataset.i];spr(b.querySelector('canvas').getContext('2d'),c.m,pal(c),0,0,1);
+ b.onclick=()=>{st.char=+b.dataset.i;$('chars').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}});
+
+let ac;function beep(f,d,type){try{ac=ac||new AudioContext();const o=ac.createOscillator(),v=ac.createGain();o.type=type||'square';o.frequency.value=f;v.gain.value=.05;o.connect(v);v.connect(ac.destination);o.start();v.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}}
+const jingle=()=>[659,659,659,0,659,659,659,0,659,784,523,587,659].forEach((f,i)=>f&&setTimeout(()=>beep(f,.15),i*140));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// Kollision
+const tile=(x,y)=>(MAP[Math.floor(y/T)]||'#')[Math.floor(x/T)]||'#';
+const tileSolid=(x,y)=>[[-4,-3],[3,-3],[-4,0],[3,0]].some(([dx,dy])=>SOLID.includes(tile(x+dx,y+dy)));
+function blocked(x,y){return tileSolid(x,y)||st.npcs.some(n=>Math.abs(x-n.x)<8&&Math.abs(y-n.y)<5)}
+const keys={};
+const DG={x:9*T+8,y:10*T+12,vx:0,vy:0,tm:0,flip:false,walk:0,bark:0};
+function dogMove(dt){
+ DG.tm-=dt;if(DG.tm<=0){DG.tm=800+Math.random()*2200;if(Math.random()<.35){DG.vx=0;DG.vy=0}else{const a=Math.random()*6.283;DG.vx=Math.cos(a);DG.vy=Math.sin(a)}}
+ const sp=.035*Math.min(dt,50);let moved=false;
+ if(DG.vx){const nx=DG.x+DG.vx*sp;if(!tileSolid(nx,DG.y)&&Math.hypot(nx-P.x,DG.y-P.y)>7){DG.x=nx;moved=true}else DG.tm=0;DG.flip=DG.vx<0}
+ if(DG.vy){const ny=DG.y+DG.vy*sp;if(!tileSolid(DG.x,ny)&&Math.hypot(DG.x-P.x,ny-P.y)>7){DG.y=ny;moved=true}else DG.tm=0}
+ DG.walk=moved?DG.walk+dt:0}
+function update(dt){
+ if(st.phase=='play'||st.phase=='start')dogMove(dt);
+ if(st.phase!='play')return;
+ let vx=(keys.r?1:0)-(keys.l?1:0),vy=(keys.d?1:0)-(keys.u?1:0);
+ if(vx&&vy){vx*=.707;vy*=.707}
+ const sp=.07*Math.min(dt,50);
+ if(vx){const nx=P.x+vx*sp;if(!blocked(nx,P.y))P.x=nx;P.flip=vx<0}
+ if(vy){const ny=P.y+vy*sp;if(!blocked(P.x,ny))P.y=ny}
+ P.walk=(vx||vy)?P.walk+dt:0;
+ st.balls.forEach(b=>{if(!b.got&&Math.hypot(P.x-b.x,P.y-3-b.y)<9){if(st.carry>=2){if(!b.warn){b.warn=1;toast('Tasche voll! Erst aufhängen.',1400);beep(200,.12)}return}b.got=true;st.carry++;hud();beep(988,.08);setTimeout(()=>beep(1318,.12),80);toast('Kugel gefunden!')}else if(b.warn&&Math.hypot(P.x-b.x,P.y-3-b.y)>14)b.warn=0});
+ const t=target();const txt=!t?'':t.n?`A: mit ${t.n.c.n} reden`:t.dog?'A: Hund streicheln':(st.carry?'A: Kugel aufhängen':'Erst eine Kugel finden!');
+ if($('hint').textContent!==txt){$('hint').textContent=txt;$('hint').classList.toggle('on',!!txt)}
+}
+function target(){
+ const n=st.npcs.find(n=>Math.hypot(P.x-n.x,P.y-n.y)<17);if(n)return{n};
+ const dx=Math.max(96-P.x,0,P.x-128),dy=Math.max(64-P.y,0,P.y-3-96);
+ if(Math.hypot(dx,dy)<9)return{tree:true};
+ return Math.hypot(P.x-DG.x,P.y-DG.y)<15?{dog:true}:null}
+function act(){
+ if(st.phase!='play')return;const t=target();if(!t)return;
+ if(t.n)talk(t.n);
+ else if(t.dog){say('Bürohund',['Wuff!','Wuff wuff! (Kein Tipp, aber viel Liebe.)','*wedelt mit dem Schwanz*'][Math.random()*3|0]);beep(330,.06);setTimeout(()=>beep(300,.08),90)}
+ else if(st.carry)openQ({tree:true,r:st.pool[st.hung.length]});
+ else toast('Keine Kugel in der Tasche')}
+
+// Zeichnen
+function ball(x,y,c){g.fillStyle=c[1];g.fillRect(x-3,y-2,7,5);g.fillRect(x-2,y-3,5,7);g.fillStyle=c[0];g.fillRect(x-2,y-2,5,4);g.fillRect(x-1,y-3,3,6);g.fillStyle='#fff';g.fillRect(x-1,y-2,1,1);g.fillStyle='#bbb';g.fillRect(x,y-5,1,2)}
+function tri(y0,y1,a,b){for(let y=y0;y<=y1;y++){const hw=Math.round(a+(b-a)*(y-y0)/(y1-y0));
+ g.fillStyle='#1e6a33';g.fillRect(96-hw,y,hw*2,1);g.fillStyle='#2f9444';g.fillRect(96-hw,y,hw,1);
+ for(let x=96-hw;x<96+hw;x++)if((x*7+y*13)%17==0){g.fillStyle='#164f27';g.fillRect(x,y,1,1)}
+ if(y>y1-1){g.fillStyle='#164f27';g.fillRect(96-hw,y,hw*2,1)}}}
+function drawTree(t){g.save();g.translate(16,16);
+ g.fillStyle='rgba(0,0,0,.3)';g.fillRect(78,78,36,4);
+ g.fillStyle='#5a3418';g.fillRect(92,74,8,8);g.fillStyle='#7a4a24';g.fillRect(92,74,3,8);
+ tri(58,76,9,19);tri(45,62,5,14);tri(35,50,1,9);
+ [[80,74,'#e8414b','#ffd34d'],[104,75,'#4aa8ff','#fff']].forEach(([x,y,c,r])=>{g.fillStyle=c;g.fillRect(x,y,8,7);g.fillStyle=r;g.fillRect(x+3,y,2,7);g.fillRect(x,y+2,8,1)});
+ st.hung.forEach((d,i)=>{const [x,y]=TREEB[i],a=(t-d)/250;ball(x,y+(a<1?Math.round((a-1)*8):0),BALLC[i])});
+ const full=st.hung.length==6;g.fillStyle=full?(Math.sin(t/150)>0?'#fff6a0':'#ffd34d'):'#6a6a4a';
+ g.fillRect(94,28,5,7);g.fillRect(92,30,9,3);g.fillRect(96,26,1,11);g.fillRect(90,31,13,1);g.restore()}
+const at=(cx,cy)=>(MAP[cy]||'')[cx]||'#';
+function line(x0,y0,x1,y1){const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));for(let i=0;i<=n;i++)g.fillRect(Math.round(x0+(x1-x0)*i/n),Math.round(y0+(y1-y0)*i/n),1,1)}
+function ring(cx,cy,r){for(let a=0;a<6.283;a+=.2)g.fillRect(Math.round(cx+Math.cos(a)*r),Math.round(cy+Math.sin(a)*r),1,1)}
+function counter(x,y){g.fillStyle='#8a90a0';g.fillRect(x,y+7,T,8);g.fillStyle='#dfe3ee';g.fillRect(x,y,T,8);g.fillStyle='#6a7080';g.fillRect(x+7,y+9,1,5);g.fillRect(x,y+14,T,1)}
+function drawTile(c,x,y,t,cx,cy){
+ if(c=='#'){g.fillStyle='#141a46';g.fillRect(x,y,T,T);
+  const open=(a,b)=>at(a,b)!='#'&&at(a,b)!=undefined&&b>=0&&b<MAP.length&&a>=0&&a<MAP[0].length;
+  if(open(cx,cy+1)){g.fillStyle='#2a3378';g.fillRect(x,y+11,T,5);
+   if(cy==0&&cx%3==2){g.fillStyle='#3a4390';g.fillRect(x+1,y+1,14,10);g.fillStyle='#05081c';g.fillRect(x+2,y+2,12,8);
+    g.fillStyle='#fff';[[3,3],[9,5],[6,7],[12,3]].forEach(([a,b],i)=>{if(Math.sin(t/400+cx+i)>-.2)g.fillRect(x+a,y+b,1,1)});g.fillStyle='#dfe8ff';g.fillRect(x+2,y+9,12,1)}}
+  g.fillStyle='#3a4390';if(open(cx+1,cy))g.fillRect(x+12,y,4,T);if(open(cx-1,cy))g.fillRect(x,y,4,T);if(open(cx,cy-1))g.fillRect(x,y,T,3);
+  return}
+ const srv=cx>12&&cy>8;g.fillStyle=srv?((cx+cy)%2?'#3a3f4a':'#40465a'):cx>12?((cx+cy)%2?'#5a3c2a':'#62432f'):((cx+cy)%2?'#2b3a6e':'#2f4078');g.fillRect(x,y,T,T);
+ if(cx>12&&!srv){g.fillStyle='#4a301f';g.fillRect(x,y+7,T,1)}
+ if(c=='R'){g.fillStyle='#1a1d24';g.fillRect(x+2,y-5,12,20);g.fillStyle='#2e333d';g.fillRect(x+3,y-4,10,18);for(let k=0;k<5;k++){g.fillStyle='#1a1d24';g.fillRect(x+3,y-1+k*3,10,1);g.fillStyle=Math.sin(t/(150+k*40)+cx*3+k)>.2?'#3fbf5a':(k%2?'#e8414b':'#ffd34d');g.fillRect(x+4+(k%3)*3,y-3+k*3,1,1)}}
+ if(c=='D'){g.fillStyle='#6a4424';g.fillRect(x+1,y+5,14,10);g.fillStyle='#a8723a';g.fillRect(x+1,y+4,14,8);g.fillStyle='#222';g.fillRect(x+4,y,8,7);g.fillStyle=Math.sin(t/700+cx)>0?'#4aa8ff':'#3fbf5a';g.fillRect(x+5,y+1,6,4);g.fillStyle='#222';g.fillRect(x+7,y+7,2,1)}
+ if(c=='K')counter(x,y);
+ if(c=='C'){counter(x,y);g.fillStyle='#3a3a44';g.fillRect(x+3,y-4,10,10);g.fillStyle='#5a5a66';g.fillRect(x+4,y-3,8,3);g.fillStyle='#e8414b';g.fillRect(x+11,y-3,1,1);g.fillStyle='#fff';g.fillRect(x+7,y+3,2,2)}
+ if(c=='S'){counter(x,y);g.fillStyle='#6a7486';g.fillRect(x+3,y+2,10,5);g.fillStyle='#4a5466';g.fillRect(x+4,y+3,8,3);g.fillStyle='#ccc';g.fillRect(x+7,y-1,2,3)}
+ if(c=='F'){g.fillStyle='#eef2ff';g.fillRect(x+1,y-6,14,21);g.fillStyle='#c8d0e8';g.fillRect(x+12,y-6,3,21);g.fillStyle='#9aa0b0';g.fillRect(x+1,y+2,14,1);g.fillStyle='#777';g.fillRect(x+10,y-3,1,4);g.fillRect(x+10,y+5,1,5)}
+ if(c=='P'){g.fillStyle='#b0603a';g.fillRect(x+4,y+9,8,6);g.fillStyle='#2f9444';g.fillRect(x+3,y+2,10,8);g.fillRect(x+5,y,6,2);g.fillStyle='#1e6a33';g.fillRect(x+8,y+3,4,6)}
+ if(c=='M'){g.fillStyle='#6a4424';g.fillRect(x,y+3,T,11);g.fillStyle='#8a5a2a';g.fillRect(x,y+2,T,9);if(cx%2){g.fillStyle='#fff';g.fillRect(x+6,y+4,3,3)}}
+ }
+function drawBig(c,x,y,t,cx,cy){
+ if(c=='U'&&at(cx-1,cy)!='U'){g.fillStyle='#6a4424';g.fillRect(x+1,y+5,30,10);g.fillStyle='#a8723a';g.fillRect(x+1,y+4,30,8);
+  {g.fillStyle='#1a1a22';g.fillRect(x+6,y-3,20,1);g.fillRect(x+4,y-2,24,7);g.fillRect(x+6,y+5,20,1);g.fillRect(x+15,y+5,2,3);
+   const s=Math.floor(t/600)%3;['#4aa8ff','#c070ff','#3fbf5a'].forEach((col,i)=>{g.fillStyle=col;g.fillRect(x+5+i*8,y-1,7,5)});g.fillStyle='rgba(255,255,255,.35)';g.fillRect(x+5+s*8,y-1,7,1);
+   g.fillStyle='#333';g.fillRect(x+10,y+8,12,2)}}
+ if(c=='X'&&at(cx-1,cy)!='X'){g.fillStyle='#802030';g.fillRect(x,y+3,3,12);g.fillRect(x+29,y+3,3,12);g.fillStyle='#a03040';g.fillRect(x+2,y+1,28,7);g.fillStyle='#c04050';g.fillRect(x+3,y+7,26,7);g.fillStyle='#902838';g.fillRect(x+16,y+7,1,7);g.fillStyle='#ffd34d';g.fillRect(x+6,y+4,4,3)}
+ if(c=='B'&&at(cx-1,cy)!='B'){g.fillStyle='#222';ring(x+7,y+10,5);ring(x+25,y+10,5);g.fillStyle='#e8414b';line(x+7,y+10,x+13,y+4);line(x+13,y+4,x+22,y+4);line(x+13,y+4,x+16,y+10);line(x+16,y+10,x+22,y+4);line(x+22,y+4,x+25,y+10);line(x+7,y+10,x+16,y+10);
+  g.fillStyle='#111';g.fillRect(x+11,y+2,4,1);g.fillRect(x+21,y+1,4,1);line(x+22,y+4,x+22,y+1)}}
+function draw(t){
+ const fx=st.phase=='start'?112:P.x,fy=st.phase=='start'?96:P.y-8;
+ const cx0=Math.round(Math.max(0,Math.min(MW-W,fx-W/2))),cy0=Math.round(Math.max(0,Math.min(MH-H,fy-H/2)));
+ g.fillStyle='#000';g.fillRect(0,0,W,H);g.save();g.translate(-cx0,-cy0);
+ const tx=Math.floor(cx0/T),ty=Math.floor(cy0/T);
+ for(const f of [drawTile,drawBig])for(let cy=ty;cy<=ty+H/T+1&&cy<MAP.length;cy++)for(let cx=Math.max(0,tx-1);cx<=tx+W/T+1&&cx<MAP[0].length;cx++)f(MAP[cy][cx],cx*T,cy*T,t,cx,cy);
+ st.balls.forEach((b,i)=>{if(b.got)return;const by=b.y+(RM?0:Math.round(Math.sin(t/250+i)));ball(b.x,by,BALLC[i]);if(Math.sin(t/180+i*2)>.6){g.fillStyle='#fff';g.fillRect(b.x+4,by-5,1,1)}});
+ const ents=[{y:96,d:()=>drawTree(t)}];
+ st.npcs.forEach(n=>ents.push({y:n.y,d:()=>{person(n.c,n.x,n.y,n.x>P.x);if(tipOpen()){const b=RM?0:Math.round(Math.sin(t/200));g.fillStyle='#000';g.fillRect(n.x-2,n.y-22+b,5,8);g.fillStyle='#ffd34d';g.fillRect(n.x-1,n.y-21+b,3,4);g.fillRect(n.x-1,n.y-16+b,3,1)}}}));
+ ents.push({y:DG.y,d:()=>{const f=DG.walk&&!RM?Math.floor(DG.walk/150)%2:0;g.fillStyle='rgba(0,0,0,.3)';g.fillRect(DG.x-5,DG.y-1,11,2);spr(g,DOG[f],DOGP,Math.round(DG.x)-5,Math.round(DG.y)-7,1,DG.flip)}});
+ if(st.phase!='start'){const c=CHARS[st.char],bob=P.walk&&!RM?(Math.floor(P.walk/120)%2):0;ents.push({y:P.y,d:()=>{g.fillStyle='rgba(0,0,0,.3)';g.fillRect(P.x-4,P.y-1,8,2);person(c,Math.round(P.x),Math.round(P.y)-bob,P.flip)}})}
+ ents.sort((a,b)=>a.y-b.y).forEach(e=>e.d());
+ g.restore();
+ if(st.santa>-80){const sx=st.santa|0,sy=3;g.fillStyle='#8a5a2a';g.fillRect(sx-28,sy+5,8,3);g.fillRect(sx-22,sy+2,2,3);g.fillRect(sx-16,sy+6,8,3);g.fillRect(sx-10,sy+3,2,3);
+  spr(g,SANTA,SANTAP,sx,sy-1,1);g.fillStyle='#b8202a';g.fillRect(sx-2,sy+6,15,4);g.fillStyle='#ffd34d';g.fillRect(sx-3,sy+10,17,1);
+  st.santa+=RM?2:.7;if(st.santa>W+40)st.santa=-90}}
+
+const now=()=>(st.phase=='end'?st.end:performance.now())-st.t0+st.pen*1000;
+const fmt=ms=>{const s=ms/1000,m=Math.floor(s/60);return String(m).padStart(2,'0')+':'+(s%60).toFixed(1).padStart(4,'0')};
+let last=0;function loop(t){const dt=last?t-last:16;last=t;update(dt);
+ if(st.phase=='play'||st.phase=='quiz'){$('hTime').textContent=fmt(now());st.santaT+=dt;if(st.santaT>20000&&st.santa<=-80){st.santa=-40;st.santaT=0}}
+ draw(t);requestAnimationFrame(loop)}
+const nextR=()=>st.pool[st.hung.length];
+const tipOpen=()=>st.hung.length<6&&!st.tips[st.hung.length];
+let sayT;function say(who,txt){const e=$('say');e.innerHTML=`<b>${esc(who)}:</b> ${esc(txt)}`;e.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>e.classList.remove('on'),4500)}
+function talk(n){const i=st.hung.length;
+ if(tipOpen()){const h=nextR().h||'Lies die Frage genau!';st.tips[i]={who:n.c.n,h};say(n.c.n,'Tipp für deine nächste Baumfrage: '+h);beep(660,.08)}
+ else say(n.c.n,n.c.l&&Math.random()<.6?n.c.l:LINES[Math.random()*LINES.length|0])}
+function hud(){$('hBalls').textContent=st.hung.length+'/6';$('hCarry').textContent=st.carry+'/2';$('hErr').textContent=st.err}
+
+function start(){
+ const n=$('nm').value.trim();if(!n){$('sMsg').textContent='Bitte einen Namen eingeben.';$('nm').focus();return}
+ st.name=n;try{localStorage.setItem('xmasrush-prefs',JSON.stringify({name:n,char:st.char}))}catch(e){}
+ st.pool=[1,2,3].flatMap(d=>shuffle(RIDDLES.filter(r=>r.d==d)).slice(0,2));
+ st.balls=shuffle(SPOTS).slice(0,6).map(([x,y])=>({x:x*T+8,y:y*T+9,got:false}));
+ st.npcs=CHARS.map((c,i)=>i).filter(i=>i!=st.char).map((ci,k)=>({c:CHARS[ci],x:NPCPOS[k][0]*T+8,y:NPCPOS[k][1]*T+14,}));
+ Object.assign(DG,{x:9*T+8,y:10*T+12,tm:0});Object.assign(P,{x:7*T+8,y:11*T+14,flip:false,walk:0});
+ Object.assign(st,{hung:[],carry:0,tips:{},pen:0,err:0,t0:performance.now(),phase:'play',santa:-90,santaT:0});
+ ['ovStart','ovEnd'].forEach(i=>$(i).classList.remove('on'));document.querySelector('.cab').scrollIntoView({block:'nearest'});hud();beep(880,.12);setTimeout(()=>beep(1320,.15),120);toast('Finde die 6 Kugeln!',1600);document.activeElement?.blur?.()}
+
+function openQ(q){
+ st.q=q;st.q.used=false;st.phase='quiz';for(const k in keys)keys[k]=false;const r=q.r;
+ $('qTag').textContent=r.c+' · '+['Leicht','Mittel','Schwer'][r.d-1];
+ $('qWho').textContent='Für diese Kugel brauchst du die richtige Antwort.';const tp=st.tips[st.hung.length];$('qTip').hidden=!tp;$('qTip').textContent=tp?`Tipp von ${tp.who}: ${tp.h}`:'';$('say').classList.remove('on');
+ $('qText').textContent=r.q;$('qCode').hidden=!r.code;$('qCode').textContent=r.code||'';$('qMsg').textContent='';
+ $('qAns').innerHTML=shuffle(r.a.map((a,k)=>({a,k}))).map(o=>`<button type="button" data-k="${o.k}">${esc(o.a)}</button>`).join('');
+ $('qAns').querySelectorAll('button').forEach(b=>b.onclick=()=>answer(b));
+ $('ovQ').classList.add('on');$('qAns').querySelector('button').focus({preventScroll:true});beep(520,.08)}
+function closeQ(){$('ovQ').classList.remove('on');st.phase='play';document.activeElement?.blur?.()}
+function answer(b){
+ if(b.classList.contains('wrong')||b.disabled)return;
+ if(b.dataset.k==='0'){const q=st.q;closeQ();beep(784,.1);setTimeout(()=>beep(1046,.18),100);
+  st.carry--;st.hung.push(performance.now());toast(['Kugel hängt!','Super!','Läuft!','Stark!'][Math.random()*4|0]);
+  hud();if(st.hung.length==6)finish();
+ }else{b.classList.add('wrong');b.setAttribute('aria-disabled','true');st.err++;st.pen+=10;hud();
+  $('qMsg').textContent='Leider falsch: +10 Sekunden Strafzeit';beep(140,.3,'sawtooth');
+  b.closest('.box').animate?.([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:200})}}
+
+function finish(){
+ st.end=performance.now();st.phase='end';const ms=now();$('hTime').textContent=fmt(ms);st.santa=-40;jingle();$('hint').classList.remove('on');$('hint').textContent='';
+ toast('HO HO HO!',1800);
+ setTimeout(()=>{$('eTime').textContent=fmt(ms);$('eInfo').textContent=`${st.err} Fehler (${st.err*10} s Strafzeit)`;
+  $('ovEnd').classList.add('on');$('bAgain').focus({preventScroll:true})},2200)}
+
+let tt;function toast(s,ms){const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),ms||1100)}
+
+// Eingabe
+const KM={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName=='INPUT')return;
+ if(e.key=='Escape'&&st.phase=='quiz'){closeQ();return}
+ if(st.phase!='play')return;
+ if(KM[e.code]){keys[KM[e.code]]=true;e.preventDefault()}
+ else if(e.code=='Space'||e.code=='Enter'||e.code=='KeyE'){if(!e.repeat)act();e.preventDefault()}});
+document.addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+$('dpad').querySelectorAll('button').forEach(b=>{const d=b.dataset.d,on=e=>{e.preventDefault();keys[d]=true},off=()=>{keys[d]=false};
+ b.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,off));b.addEventListener('contextmenu',e=>e.preventDefault())});
+$('bAct').onclick=()=>{act();$('bAct').blur()};
+$('bStart').onclick=start;$('nm').onkeydown=e=>{if(e.key=='Enter')start()};
+$('bBack').onclick=closeQ;$('bAgain').onclick=start;
+$('bNew').onclick=()=>{$('ovEnd').classList.remove('on');st.phase='start';st.hung=[];st.balls=[];st.npcs=[];hud();$('hTime').textContent='00:00.0';$('ovStart').classList.add('on')};
+hud();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
